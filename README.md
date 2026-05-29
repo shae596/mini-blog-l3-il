@@ -48,6 +48,14 @@ Chaque root doit utiliser les directives `@yield` pour définir les zones dynami
 2. Pourquoi utilise-t-on `@extends` plutôt que d'inclure le header et le footer manuellement dans chaque fichier de vue ?
 3. Comment s'assure-t-on qu'une vue du dashboard n'étende jamais accidentellement le layout public ?
 
+**Réponses :**
+
+- `@yield('title')` affiche le contenu de la section `title` si elle est définie, sinon la zone reste vide.
+- `@yield('title', 'Valeur par défaut')` affiche le contenu de la section `title` si elle existe, et sinon renvoie la chaîne par défaut.
+- `@extends` permet d'hériter proprement d'un layout avec une structure unique, ce qui évite la duplication du header, du footer et du code commun dans chaque vue.
+- En utilisant `@extends('Dashboard')` dans les vues du dashboard et `@extends('App')` dans les vues publiques, on sépare clairement les layouts et on réduit le risque d'utiliser le mauvais template.
+- On s'assure qu'une vue du dashboard n'étende jamais le layout public en respectant une convention de nommage cohérente et en plaçant les vues du dashboard dans `resources/views/dashboard/` avec `@extends('Dashboard')`.
+
 ---
 
 ### Question 2 — Assets & Composants de la partie publique
@@ -76,6 +84,13 @@ Chaque root doit utiliser les directives `@yield` pour définir les zones dynami
 1. Comment rendre la classe `active` d'un lien de la sidebar **dynamique** selon la route courante, en utilisant `request()->routeIs()` ou `Route::currentRouteName()` ?
 2. Pourquoi est-il préférable de placer les composants du dashboard dans un sous-dossier `components/dashboard/` plutôt que directement dans `components/` ?
 
+Réponses :
+
+- On peut utiliser `request()->routeIs('dashboard.*')` ou `Route::currentRouteName() === 'dashboard.index'` pour comparer la route actuelle et ajouter la classe `active` uniquement si le nom de la route correspond.
+- Exemple : `class="{{ request()->routeIs('dashboard.articles') ? 'active' : '' }}"`.
+- Placer les composants dashboard dans `components/dashboard/` permet de mieux organiser le code, de séparer les parties publiques et d'administration, et de faciliter la maintenance quand le projet grandit.
+- Cette structure évite les collisions de noms et rend plus claire l'intention de chaque composant.
+
 ---
 
 ### Question 4 — Création des routes
@@ -98,6 +113,14 @@ Dans le fichier `routes/web.php`, déclarez une route nommée pour chacune des v
 2. Comment déclarer et nommer une route avec la méthode `->name()` ? Pourquoi les noms de routes sont-ils indispensables pour utiliser `route()` dans les vues Blade ?
 3. Qu'est-ce qu'un paramètre de route dynamique comme `{id}` ? Comment le récupérer dans le contrôleur ?
 4. Que se passe-t-il si deux routes ont la même URL mais des méthodes HTTP différentes (`GET` et `POST`) ?
+
+Réponses :
+
+- `Route::get()` définit une route accessible via la méthode HTTP GET, utilisée pour lire ou afficher des pages. `Route::post()` définit une route accessible via POST, utilisée pour envoyer des données au serveur (formulaires, création, mise à jour, actions sécurisées).
+- On déclare et nomme une route comme ceci : `Route::get('/articles', [MainController::class, 'articles'])->name('articles.index');`.
+- Les noms de routes sont indispensables pour utiliser `route('articles.index')` dans les vues Blade, car ils permettent de générer des URLs de manière fiable même si l'URL change.
+- Un paramètre dynamique comme `{id}` est un segment de l'URL qui varie selon la ressource. Il est récupéré dans le contrôleur via un argument de méthode, par exemple `public function show($id)` ou `public function article($slug)`.
+- Si deux routes ont la même URL mais des méthodes HTTP différentes (`GET` et `POST`), Laravel distingue les routes par la méthode HTTP et les deux peuvent coexister; le serveur utilisera la route correspondant à la méthode de la requête.
 
 ---
 
@@ -126,6 +149,20 @@ Exemple de routes attendues :
 1. Quelle est la syntaxe complète pour créer un groupe de routes avec un préfixe d'URL et un préfixe de nom en même temps ?
 2. Quelle est la différence entre `Route::prefix()` et `Route::middleware()` dans un groupe de routes ?
 3. Qu'est-ce que `Route::resource()` ? Pour quelles ressources (articles, catégories, utilisateurs) serait-il pertinent de l'utiliser et quelles routes génère-t-il automatiquement ?
+
+Réponses :
+
+- La syntaxe complète est :
+  ```php
+  Route::prefix('dashboard')
+       ->name('dashboard.')
+       ->group(function () {
+           // routes
+       });
+  ```
+- `Route::prefix()` ajoute un préfixe à toutes les URLs du groupe, tandis que `Route::middleware()` applique un ou plusieurs middleware à toutes les routes du groupe (par exemple `auth` ou `admin`).
+- `Route::resource()` génère automatiquement un ensemble de routes RESTful pour un contrôleur de ressource : `index`, `create`, `store`, `show`, `edit`, `update`, `destroy`.
+- Pour les ressources `articles`, `categories` et `users`, `Route::resource()` est pertinent lorsqu'on souhaite gérer un CRUD complet avec un contrôleur et des vues standardisées.
 
 ---
 
@@ -160,6 +197,24 @@ Chaque méthode doit retourner sa vue correspondante avec `return view('...')`.
    return view('articles', compact('posts'));
    return view('articles')->with('posts', $posts);
    ```
+
+**Réponses :
+
+- La commande artisan pour générer un contrôleur est : `php artisan make:controller NomDuController`.
+- Pour créer un contrôleur de ressource avec toutes les méthodes CRUD, on ajoute l'option `--resource` : `php artisan make:controller ArticleController --resource`.
+- Les méthodes d'un contrôleur de ressource correspondent aux actions RESTful :
+  - `index` : affiche la liste des ressources.
+  - `show` : affiche une ressource unique.
+  - `create` : affiche le formulaire de création.
+  - `store` : traite l'enregistrement d'une nouvelle ressource.
+  - `edit` : affiche le formulaire d'édition.
+  - `update` : traite la mise à jour d'une ressource existante.
+  - `destroy` : supprime une ressource.
+- Les trois façons de passer des données à une vue sont équivalentes fonctionnellement :
+  - `['posts' => $posts]` passe un tableau associatif explicite.
+  - `compact('posts')` crée un tableau à partir du nom de la variable.
+  - `->with('posts', $posts)` attache une variable au rendu de la vue.
+  Elles fournissent toutes la variable `$posts` à la vue, mais la syntaxe diffère légèrement selon le style préféré.
 
 ---
 
